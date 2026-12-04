@@ -17,11 +17,12 @@ Then visit http://localhost:8000.
 
 | Page | What it shows |
 | --- | --- |
-| `index.html` | About MEA hero (no slideshow), New Arrivals grid, Shop by Fabric carousel, Winter Edit campaign banner, Best Sellers carousel, Our Story with Everyday/Evening tiles, As Seen On, Journal, service promises, footer with newsletter |
-| `shop.html` | Collection page: banner, sticky toolbar (filters drawer, sort, 2/3/4 column toggle), collection tabs. Supports `?c=new\|bestseller\|everyday\|evening` and `?fabric=Velvet` |
-| `product.html?id=…` | Gallery with thumbnails + hover zoom (swipe on mobile), per-product options (shirt size, pants size, shirt length, pants length with the standard pre-selected, fabric, dupatta, with price add-ons), quantity, add to bag, WhatsApp order with the chosen options, shirt & pants size guide, accordions, related products |
+| `index.html` | Shop-first homepage: hero slideshow, shop by category, Winter Edit banner, New Arrivals with tabs, fabrics, best sellers, our story, join the family |
+| `shop.html` | Collection page: banner, sticky toolbar (filters drawer, sort, 2/3/4 column toggle), collection tabs. Supports `?c=new|bestseller|everyday|evening|sale` and `?fabric=Velvet` |
+| `product.html?id=…` | Gallery with zoom, per-product options (shirt/pants size, lengths, fabric, dupatta with price add-ons), Add to bag (opens the bag), Buy it now, WhatsApp order, size guide, accordions, related products |
+| `checkout.html` | One-page checkout: contact, delivery, shipping, Bank Transfer (only), order summary and confirmation with bank details (demo, nothing is sent) |
 
-Shared on every page: announcement marquee, mega menu, mobile menu, live search, cart drawer (saved in localStorage) with a free-delivery meter, WhatsApp button.
+Shared on every page: announcement marquee, category menu (New In, Everyday, Evening, Fabrics, Sale) with mega menus on desktop and a full-screen menu with sub-panels on phones, live search, quick shop panel (the + on every product card), bag drawer with a free-delivery meter, WhatsApp button.
 
 Motion: smooth inertia scrolling ([Lenis](https://github.com/darkroomengineering/lenis), bundled in `js/vendor/`), gentle parallax on hero and campaign photos, staggered fade-ins, page fade transitions, and a header that tucks away on scroll-down. All of it switches off for visitors who prefer reduced motion.
 

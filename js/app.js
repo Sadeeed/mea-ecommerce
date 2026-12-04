@@ -62,14 +62,7 @@
       ? '<span class="card__badge">Sold out</span>'
       : p.compare ? `<span class="card__badge card__badge--sale">-${Math.round((1 - p.price / p.compare) * 100)}%</span>`
       : p.tags.includes("new") ? '<span class="card__badge">New</span>' : "";
-    const o = p.options || [];
-    const single = o.length === 1 && o[0].type === "size" && o[0].values.every((v) => !optVal(v).add);
-    const quick = !p.available ? ""
-      : o.length === 0
-        ? `<div class="card__quick"><button type="button" class="card__quick-btn" data-add="${p.id}" data-sel="{}">Add to bag</button></div>`
-        : single
-          ? `<div class="card__quick"><small>Quick add</small><div class="card__sizes">${o[0].values.map(optVal).map((v) => `<button type="button" data-add="${p.id}" data-sel="${esc(JSON.stringify({ [o[0].name]: v.label }))}">${esc(v.label)}</button>`).join("")}</div></div>`
-          : `<div class="card__quick"><a class="card__quick-btn" href="product.html?id=${p.id}">Choose ${esc(o.filter((x) => x.type !== "length").map((x) => x.name.replace(/ size$/i, "").toLowerCase()).join(", ").replace(/, ([^,]*)$/, " & $1"))}</a></div>`;
+    const quick = p.available ? `<button type="button" class="card__plus" data-quick="${p.id}" aria-label="Quick shop ${esc(p.title)}"><span aria-hidden="true">+</span></button>` : "";
     return `<article class="card${p.available ? "" : " is-soldout"}${opts.reveal === false ? "" : " reveal"}">
       <div class="card__frame"><a class="card__media" href="product.html?id=${p.id}" aria-label="${esc(p.title)}">
         <img src="${p.images[0]}" alt="${esc(p.title)}" loading="lazy">${alt}${badge}
@@ -80,6 +73,54 @@
         <div class="price">${p.compare ? `<s>${money(p.compare)}</s><span class="sale">${money(p.price)}</span>` : `<span>${money(p.price)}</span>`}</div>
       </div>
     </article>`;
+  }
+
+  /* ---------- navigation (categories) ---------- */
+  const fabricsIn = (tag) => [...new Set(PRODUCTS.filter((p) => !tag || p.tags.includes(tag)).map((p) => p.fabric))].sort();
+  function navData() {
+    const all = fabricsIn();
+    const half = Math.ceil(all.length / 2);
+    const fab = (tag) => (f) => [f, `shop.html?${tag ? "c=" + tag + "&" : ""}fabric=${encodeURIComponent(f)}`];
+    return [
+      { label: "New In", href: "shop.html?c=new",
+        cols: [["Just landed", [["All New Arrivals", "shop.html?c=new"], ["New in Everyday", "shop.html?c=new&fabric="], ["Best Sellers", "shop.html?c=bestseller"], ["Shop All", "shop.html"]]]],
+        cards: [["New Arrivals", "shop.html?c=new", "burgundy-vesper-set", 0], ["Best Sellers", "shop.html?c=bestseller", "mock-neck-set", 0]] },
+      { label: "Everyday", href: "shop.html?c=everyday",
+        cols: [["Everyday", [["Shop All Everyday", "shop.html?c=everyday"], ["New Arrivals", "shop.html?c=new"], ["Best Sellers", "shop.html?c=bestseller"]]], ["By fabric", fabricsIn("everyday").map(fab("everyday"))]],
+        cards: [["Everyday Edit", "shop.html?c=everyday", "twill-reina-set", 0], ["Karandi", "shop.html?fabric=Karandi", "cognac-sable-set", 0]] },
+      { label: "Evening", href: "shop.html?c=evening",
+        cols: [["Evening", [["Shop All Evening", "shop.html?c=evening"], ["The Velvet Edit", "shop.html?fabric=Velvet"], ["Best Sellers", "shop.html?c=bestseller"]]], ["By fabric", fabricsIn("evening").map(fab("evening"))]],
+        cards: [["The Velvet Edit", "shop.html?fabric=Velvet", "pink-tourmaline-french-velvet-scallop-set", 1], ["Evening", "shop.html?c=evening", "feroza-french-velvet-scallop-set", 0]] },
+      { label: "Fabrics", href: "shop.html",
+        cols: [["By fabric", all.slice(0, half).map(fab(""))], ["\u00a0", all.slice(half).map(fab(""))]],
+        cards: [["Velvet", "shop.html?fabric=Velvet", "gold-topaz-french-velvet-scallop-set", 1], ["Karandi", "shop.html?fabric=Karandi", "karandi-sable-set", 0]] },
+      { label: "Sale", href: "shop.html?c=sale", sale: true },
+    ];
+  }
+  function navHTML() {
+    return navData().map((n) => n.cols
+      ? `<li class="has-mega"><a href="${n.href}">${n.label}</a>
+          <div class="mega"><div class="container mega__inner mega__inner--cat">
+            ${n.cols.map(([h, links]) => `<div><h4>${h}</h4><ul class="mega__links">${links.filter((l) => !/fabric=$/.test(l[1])).map(([t, u]) => `<li><a href="${u}">${esc(t)}</a></li>`).join("")}</ul></div>`).join("")}
+            ${n.cols.length < 2 ? "<div></div>" : ""}
+            ${n.cards.map(([t, u, id, i]) => `<a class="mega__card" href="${u}"><img src="${img(id, i)}" alt="" loading="lazy"><span>${esc(t)}</span></a>`).join("")}
+          </div></div></li>`
+      : `<li><a href="${n.href}" class="${n.sale ? "nav__sale" : ""}">${n.label}</a></li>`).join("");
+  }
+  function mobileNavHTML() {
+    const items = navData();
+    const root = items.map((n, i) => n.cols
+      ? `<button type="button" class="mnav__row" data-sub="${i}"><span>${n.label}</span><i aria-hidden="true">›</i></button>`
+      : `<a class="mnav__row${n.sale ? " nav__sale" : ""}" href="${n.href}"><span>${n.label}</span><i aria-hidden="true">›</i></a>`).join("");
+    const panels = items.map((n, i) => n.cols ? `<div class="mnav__panel" data-panel="${i}" hidden>
+        <button type="button" class="mnav__back" data-back><i aria-hidden="true">‹</i> ${n.label}</button>
+        <a class="mnav__all" href="${n.href}">Shop all ${n.label.toLowerCase()}</a>
+        ${n.cols.map(([h, links]) => `${h.trim() && h !== "\u00a0" ? `<p class="mnav__head">${h}</p>` : ""}${links.filter((l) => !/fabric=$/.test(l[1])).map(([t, u]) => `<a class="mnav__link" href="${u}">${esc(t)}</a>`).join("")}`).join("")}
+        <div class="mnav__cards">${n.cards.map(([t, u, id, k]) => `<a href="${u}"><img src="${img(id, k)}" alt="" loading="lazy"><span>${esc(t)}</span></a>`).join("")}</div>
+      </div>` : "").join("");
+    return `<div class="mnav__root">${root}
+        <div class="mnav__extra"><a href="index.html#story">Our Story</a><a href="#" data-toast="Customer accounts are switched on at launch.">Account</a><a href="https://wa.me/${WHATSAPP}" target="_blank" rel="noopener">WhatsApp us</a></div>
+      </div>${panels}`;
   }
 
   /* ---------- layout: header / footer / drawers ---------- */
@@ -94,28 +135,7 @@
       <div class="container header__inner">
         <div class="header__left">
           <button class="icon-btn menu-toggle" data-open="menu" aria-label="Open menu">${ICON.menu}</button>
-          <ul class="nav">
-            <li><a href="index.html" class="${page === "home" ? "is-active" : ""}">Home</a></li>
-            <li class="has-mega"><a href="shop.html" class="${page === "shop" ? "is-active" : ""}">Shop</a>
-              <div class="mega"><div class="container mega__inner">
-                <div><h4>Collections</h4><ul class="mega__links">
-                  <li><a href="shop.html?c=new">New Arrivals</a></li>
-                  <li><a href="shop.html?c=bestseller">Best Sellers</a></li>
-                  <li><a href="shop.html?c=everyday">Everyday Wear</a></li>
-                  <li><a href="shop.html?c=evening">Evening Wear</a></li>
-                  <li><a href="shop.html">Shop All</a></li></ul></div>
-                <div><h4>By Fabric</h4><ul class="mega__links">
-                  ${fabrics.slice(0, 5).map((f) => `<li><a href="shop.html?fabric=${encodeURIComponent(f)}">${f}</a></li>`).join("")}</ul></div>
-                <div><h4>&nbsp;</h4><ul class="mega__links">
-                  ${fabrics.slice(5).map((f) => `<li><a href="shop.html?fabric=${encodeURIComponent(f)}">${f}</a></li>`).join("")}</ul></div>
-                <a class="mega__card" href="shop.html?c=new"><img src="${img("burgundy-vesper-set", 0)}" alt="" loading="lazy"><span>New In</span></a>
-                <a class="mega__card" href="shop.html?fabric=Velvet"><img src="${img("pink-tourmaline-french-velvet-scallop-set", 1)}" alt="" loading="lazy"><span>The Velvet Edit</span></a>
-              </div></div>
-            </li>
-            <li><a href="shop.html?c=new">New In</a></li>
-            <li><a href="index.html#story">Our Story</a></li>
-            <li><a href="index.html#journal">Journal</a></li>
-          </ul>
+          <ul class="nav">${navHTML()}</ul>
         </div>
         <a class="logo" href="index.html" aria-label="MEA home">${LOGO}</a>
         <div class="header__actions">
@@ -138,24 +158,18 @@
       </div>
     </div>
 
-    <aside class="drawer drawer--left" id="menu" aria-label="Menu">
-      <div class="drawer__head"><h3>Menu</h3><button class="icon-btn" data-close aria-label="Close menu">${ICON.close}</button></div>
-      <div class="drawer__body mnav" data-lenis-prevent>
-        <a href="index.html">Home</a>
-        <details open><summary>Shop</summary>
-          <a href="shop.html?c=new">New Arrivals</a><a href="shop.html?c=bestseller">Best Sellers</a>
-          <a href="shop.html?c=everyday">Everyday Wear</a><a href="shop.html?c=evening">Evening Wear</a><a href="shop.html">Shop All</a>
-        </details>
-        <details><summary>Fabrics</summary>
-          ${fabrics.map((f) => `<a href="shop.html?fabric=${encodeURIComponent(f)}">${f}</a>`).join("")}
-        </details>
-        <a href="index.html#story">Our Story</a>
-        <a href="index.html#journal">Journal</a>
-        <a href="#" data-toast="Customer accounts are switched on at launch.">Account</a>
-      </div>
+    <aside class="drawer drawer--left drawer--full" id="menu" aria-label="Menu">
+      <div class="drawer__head"><a class="logo logo--sm" href="index.html" aria-label="MEA home">${LOGO}</a><button class="icon-btn" data-close aria-label="Close menu">${ICON.close}</button></div>
+      <div class="drawer__body mnav" data-lenis-prevent>${mobileNavHTML()}</div>
       <div class="drawer__foot"><div class="socials" style="margin:0">
         <a href="#" aria-label="Instagram">${ICON.ig}</a><a href="#" aria-label="Facebook">${ICON.fb}</a><a href="#" aria-label="TikTok">${ICON.tt}</a>
       </div></div>
+    </aside>
+
+    <aside class="drawer drawer--right drawer--quick" id="quick" aria-label="Choose options">
+      <div class="drawer__head"><h3>Choose options</h3><button class="icon-btn" data-close aria-label="Close">${ICON.close}</button></div>
+      <div class="drawer__body" id="quickBody" data-lenis-prevent></div>
+      <div class="drawer__foot" id="quickFoot"></div>
     </aside>
 
     <aside class="drawer drawer--right" id="cart" aria-label="Shopping bag">
@@ -176,23 +190,23 @@
     <footer class="footer">
       <div class="container">
         <div class="footer__grid">
-          <div>
-            <h4>Contact Us</h4>
+          <details class="fcol" open>
+            <summary><h4>Contact Us</h4></summary>
             <address>
               <strong>Studio:</strong> Visits by appointment<br>
               <strong>Phone:</strong> +92 300 0000000<br>
               <strong>Email:</strong> hello@mea.pk<br>
               <strong>Hours:</strong> Mon – Sat, 10am – 6pm PKT
             </address>
-          </div>
-          <div>
-            <h4>MEA</h4>
+          </details>
+          <details class="fcol" open>
+            <summary><h4>MEA</h4></summary>
             <ul><li><a href="index.html#about">About MEA</a></li><li><a href="index.html#story">Our Story</a></li><li><a href="shop.html?c=new">New Arrivals</a></li><li><a href="shop.html?c=bestseller">Best Sellers</a></li><li><a href="index.html#journal">Journal</a></li><li><a href="#" data-toast="Gift cards are added at launch.">Gift Card</a></li></ul>
-          </div>
-          <div>
-            <h4>Policies</h4>
+          </details>
+          <details class="fcol" open>
+            <summary><h4>Policies</h4></summary>
             <ul><li><a href="#" data-toast="Policy pages are added at launch.">Shipping &amp; Delivery</a></li><li><a href="#" data-toast="Policy pages are added at launch.">Exchange &amp; Refund</a></li><li><a href="#" data-toast="Policy pages are added at launch.">Privacy Policy</a></li><li><a href="#" data-toast="Policy pages are added at launch.">Terms &amp; Conditions</a></li><li><a href="#" data-toast="FAQs are added at launch.">FAQs</a></li></ul>
-          </div>
+          </details>
           <div class="newsletter">
             <h4>Join the List</h4>
             <p>First look at new drops, restocks and private sales.</p>
@@ -203,7 +217,7 @@
         <div class="footer__brand"><a class="logo" href="index.html" aria-label="MEA home">${LOGO}</a><p>Everyday wear made to turn heads.</p></div>
         <div class="footer__bottom">
           <span>© ${new Date().getFullYear()} MEA. All rights reserved.</span>
-          <div class="payments"><span>Visa</span><span>Mastercard</span><span>COD</span><span>Bank Transfer</span></div>
+          <div class="payments"><span>Bank Transfer</span></div>
         </div>
       </div>
     </footer>
@@ -317,17 +331,41 @@
 
   /* ---------- open / close panels ---------- */
   let openPanel = null;
+  const isModal = (id) => id === "sizeModal";
+  function openModal(id) {
+    const el = document.getElementById(id);
+    el.classList.add("is-open");
+    el.setAttribute("aria-hidden", "false");
+    if (lenis) lenis.stop();
+  }
+  function closeModal() {
+    const el = $(".modal.is-open");
+    if (!el) return false;
+    el.classList.remove("is-open");
+    el.setAttribute("aria-hidden", "true");
+    if (lenis && !openPanel) lenis.start();
+    return true;
+  }
   function open(id) {
+    if (isModal(id)) return openModal(id);
     close();
     const el = document.getElementById(id);
     if (!el) return;
     el.classList.add("is-open");
     el.setAttribute("aria-hidden", "false");
-    if (id !== "search" && id !== "sizeModal") $("#overlay").classList.add("is-open");
+    if (id !== "search") $("#overlay").classList.add("is-open");
     if (id !== "search") { document.body.classList.add("no-scroll"); if (lenis) lenis.stop(); }
     openPanel = el;
     if (id === "search") setTimeout(() => $("#searchInput").focus(), 300);
     if (id === "cart") renderCart();
+    if (id === "menu") showSub(null);
+  }
+  function showSub(i) {
+    $$("#menu .mnav__panel").forEach((pnl) => (pnl.hidden = pnl.dataset.panel !== String(i)));
+    const root = $("#menu .mnav__root");
+    if (root) root.hidden = i !== null;
+    const body = $("#menu .drawer__body");
+    if (body) body.scrollTop = 0;
   }
   function close() {
     if (!openPanel) return;
@@ -361,14 +399,17 @@
     el.textContent = n;
     el.classList.toggle("has-items", n > 0);
   }
-  function addToCart(id, sel = {}, qty = 1) {
+  function addToCart(id, sel = {}, qty = 1, opts = {}) {
     const p = byId(id);
     if (!p || !p.available) return;
     const key = JSON.stringify(sel);
     const ex = cart.find((i) => i.id === id && JSON.stringify(i.sel) === key);
     if (ex) ex.qty += qty; else cart.push({ id, sel, qty });
     saveCart();
-    toast(`${p.title} added to your bag`, { label: "View bag", fn: () => open("cart") });
+    if (opts.checkout) { location.href = "checkout.html"; return; }
+    open("cart");
+    const first = $("#cartBody .cart-item");
+    if (first) { const last = $$("#cartBody .cart-item").pop(); last.classList.add("is-new"); }
   }
   function renderCart() {
     const body = $("#cartBody"), foot = $("#cartFoot");
@@ -394,7 +435,80 @@
       }).join("");
     foot.innerHTML = `<div class="subtotal"><span>Subtotal</span><span>${money(total)}</span></div>
       <p class="note">Shipping & taxes calculated at checkout.</p>
-      <button type="button" class="btn btn--solid btn--block" data-toast="Checkout connects to the payment gateway at launch.">Checkout</button>`;
+      <a class="btn btn--solid btn--block" href="checkout.html">Checkout</a>
+      <button type="button" class="btn btn--block btn--ghost" data-close>Continue shopping</button>`;
+  }
+
+  function optionsHTML(p) {
+    return p.options.map((o, gi) => `
+        <div class="opt" data-g="${gi}">
+          <div class="pdp__label"><span>${esc(o.name)}: <b class="opt__sel">Select</b></span>${o.guide ? `<button type="button" data-open="sizeModal" data-guide="${o.guide}">Size guide</button>` : ""}</div>
+          <div class="${o.type === "size" ? "sizes" : o.type === "length" ? "sizes lengths" : "opt-choices"}">${o.values.map(optVal).map((v) => `<button type="button" data-v="${esc(v.label)}">${esc(v.label)}${o.type === "length" && v.note ? `<small>${esc(v.note)}</small>` : ""}${v.add && o.type !== "size" && o.type !== "length" ? `<small>+ ${money(v.add)}</small>` : ""}</button>`).join("")}</div>
+        </div>`).join("");
+  }
+  // Wires the option buttons inside root; returns the live selection and a validator.
+  function bindOptions(root, p, onChange) {
+    const sel = {};
+    const choose = (g, b) => {
+      const o = p.options[+g.dataset.g], v = o.values.map(optVal).find((x) => x.label === b.dataset.v);
+      sel[o.name] = v.label;
+      $$("button[data-v]", g).forEach((x) => x.classList.toggle("is-active", x === b));
+      $(".opt__sel", g).textContent = v.label + (v.note ? ` (${v.note})` : "") + (v.add ? ` (+ ${money(v.add)})` : "");
+      g.classList.remove("is-missing");
+      if (onChange) onChange();
+    };
+    $$(".opt", root).forEach((g) => {
+      g.addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (b) choose(g, b); });
+      const def = p.options[+g.dataset.g].values.map(optVal).find((v) => v.def);
+      if (def) choose(g, $$("button[data-v]", g).find((b) => b.dataset.v === def.label));
+    });
+    const validate = () => {
+      const gi = p.options.findIndex((o) => !sel[o.name]);
+      if (gi > -1) {
+        const g = $(`.opt[data-g="${gi}"]`, root), box = g.lastElementChild;
+        g.classList.add("is-missing");
+        box.classList.remove("shake"); void box.offsetWidth; box.classList.add("shake");
+        g.scrollIntoView({ block: "center", behavior: "smooth" });
+        toast(`Please select ${p.options[gi].name.toLowerCase()}`);
+        return null;
+      }
+      return Object.fromEntries(p.options.map((o) => [o.name, sel[o.name]]));
+    };
+    return { sel, validate };
+  }
+
+  /* ---------- quick shop panel ---------- */
+  function openQuick(id) {
+    const p = byId(id);
+    if (!p || !p.available) return;
+    let qty = 1;
+    $("#quickBody").innerHTML = `
+      <div class="quick__gallery">${p.images.map((src, i) => `<img src="${src}" alt="${esc(p.title)} ${i + 1}" ${i > 1 ? 'loading="lazy"' : ""}>`).join("")}</div>
+      <div class="quick__info">
+        <span class="eyebrow">${esc(p.fabric)}</span>
+        <h4 class="quick__title">${esc(p.title)}</h4>
+        <div class="pdp__price" id="quickPrice"></div>
+        ${optionsHTML(p)}
+        <a class="link-underline" href="product.html?id=${p.id}">View full details</a>
+      </div>`;
+    $("#quickFoot").innerHTML = `
+      <div class="pdp__buy">
+        <div class="qty"><button type="button" data-qd="-1" aria-label="Decrease">−</button><span id="quickQty">1</span><button type="button" data-qd="1" aria-label="Increase">+</button></div>
+        <button type="button" class="btn btn--solid" id="quickAdd">Add to bag</button>
+      </div>
+      <button type="button" class="btn btn--block" id="quickBuy">Buy it now</button>`;
+    const refresh = () => {
+      const now = p.price + addOn(p, opts.sel);
+      $("#quickPrice").innerHTML = p.compare ? `<span class="sale">${money(now)}</span><s>${money(p.compare + addOn(p, opts.sel))}</s>` : money(now);
+      $("#quickAdd").textContent = `Add to bag · ${money(now * qty)}`;
+    };
+    let opts;
+    opts = bindOptions($("#quickBody"), p, () => opts && refresh());
+    $$("#quickFoot [data-qd]").forEach((b) => (b.onclick = () => { qty = Math.max(1, Math.min(10, qty + +b.dataset.qd)); $("#quickQty").textContent = qty; refresh(); }));
+    $("#quickAdd").onclick = () => { const s = opts.validate(); if (s) addToCart(p.id, s, qty); };
+    $("#quickBuy").onclick = () => { const s = opts.validate(); if (s) addToCart(p.id, s, qty, { checkout: true }); };
+    refresh();
+    open("quick");
   }
 
   function showGuide(which) {
@@ -419,10 +533,14 @@
   /* ---------- global events ---------- */
   function bindGlobal() {
     document.addEventListener("click", (e) => {
-      const t = e.target.closest("[data-open],[data-close],[data-add],[data-qty],[data-remove],[data-toast],[data-q],[data-guide],#overlay");
+      const t = e.target.closest("[data-open],[data-close],[data-add],[data-qty],[data-remove],[data-toast],[data-q],[data-guide],[data-quick],[data-sub],[data-back],#overlay");
       if (!t) return;
       if (t.dataset.open) { e.preventDefault(); open(t.dataset.open); if (t.dataset.guide) showGuide(t.dataset.guide); }
       else if (t.dataset.guide) showGuide(t.dataset.guide);
+      else if (t.dataset.quick) { e.preventDefault(); openQuick(t.dataset.quick); }
+      else if (t.dataset.sub) showSub(t.dataset.sub);
+      else if (t.hasAttribute("data-back")) showSub(null);
+      else if (t.hasAttribute("data-close") && t.closest(".modal")) closeModal();
       else if (t.hasAttribute("data-close") || t.id === "overlay") close();
       else if (t.dataset.add) { e.preventDefault(); addToCart(t.dataset.add, JSON.parse(t.dataset.sel || "{}")); }
       else if (t.dataset.qty) { const i = cart[+t.dataset.qty]; i.qty += +t.dataset.d; if (i.qty < 1) cart.splice(+t.dataset.qty, 1); saveCart(); renderCart(); }
@@ -430,7 +548,9 @@
       else if (t.dataset.toast) { e.preventDefault(); toast(t.dataset.toast); }
       else if (t.dataset.q) { $("#searchInput").value = t.dataset.q; renderSearch(t.dataset.q); }
     });
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !closeModal()) close(); });
+    // footer columns fold into accordions on phones
+    if (matchMedia("(max-width: 760px)").matches) $$(".fcol").forEach((d) => d.removeAttribute("open"));
     $("#searchInput").addEventListener("input", (e) => renderSearch(e.target.value));
     renderSearch("");
     $("#newsletter").addEventListener("submit", (e) => { e.preventDefault(); e.target.reset(); toast("Thank you. You're on the list."); });
@@ -492,34 +612,53 @@
      HOME
      ========================================================= */
   function initHome() {
-    // new arrivals
-    const fresh = PRODUCTS.filter((p) => p.tags.includes("new") && p.available).slice(0, 8);
-    $("#newGrid").innerHTML = fresh.map((p) => cardHTML(p)).join("");
+    // hero slideshow
+    const hs = $("#hero");
+    if (hs) {
+      const slides = $$(".hs__slide", hs), dotsBox = $(".hs__dots", hs);
+      dotsBox.innerHTML = slides.map((_, i) => `<button type="button" role="tab" aria-label="Slide ${i + 1}" class="${i ? "" : "is-active"}"><span></span></button>`).join("");
+      const dots = $$("button", dotsBox);
+      let cur = 0, timer = null;
+      const go = (i) => {
+        slides[cur].classList.remove("is-active"); slides[cur].setAttribute("aria-hidden", "true"); dots[cur].classList.remove("is-active");
+        cur = (i + slides.length) % slides.length;
+        slides[cur].classList.add("is-active"); slides[cur].removeAttribute("aria-hidden");
+        void dots[cur].offsetWidth; dots[cur].classList.add("is-active");
+        restart();
+      };
+      const restart = () => { clearTimeout(timer); if (!reduceMotion) timer = setTimeout(() => go(cur + 1), 6000); };
+      dots.forEach((d, i) => d.addEventListener("click", () => go(i)));
+      $$("[data-hs]", hs).forEach((b) => b.addEventListener("click", () => go(cur + +b.dataset.hs)));
+      hs.addEventListener("mouseenter", () => clearTimeout(timer));
+      hs.addEventListener("mouseleave", restart);
+      let x0 = null;
+      hs.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+      hs.addEventListener("touchend", (e) => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) go(cur + (dx < 0 ? 1 : -1)); x0 = null; });
+      restart();
+    }
+
+    // new arrivals with tabs
+    const renderNew = (tab) => {
+      const list = PRODUCTS.filter((p) => p.tags.includes("new") && p.available && (tab === "all" || p.tags.includes(tab)));
+      const fill = tab === "all" ? list : list.concat(PRODUCTS.filter((p) => p.available && p.tags.includes(tab) && !list.includes(p)));
+      $("#newGrid").innerHTML = fill.slice(0, 8).map((p) => cardHTML(p, { reveal: false })).join("");
+    };
+    $$(".tabs .tab").forEach((t) => t.addEventListener("click", () => {
+      $$(".tabs .tab").forEach((x) => { x.classList.toggle("is-active", x === t); x.setAttribute("aria-selected", x === t ? "true" : "false"); });
+      renderNew(t.dataset.tab);
+    }));
+    renderNew("all");
 
     // fabrics
     const fab = [["Velvet", "gold-topaz-french-velvet-scallop-set", 1], ["Karandi", "cognac-sable-set", 0], ["Twill", "twill-reina-set", 3], ["Crepe", "champagne-audrey-set", 1], ["Pashmina", "oxblood-ruelle-set", 0], ["Poly Lycra", "kendall-set-in-cobalt", 0]];
     $("#fabricTrack").innerHTML = fab.map(([f, id, n]) => `<a class="tile reveal" href="shop.html?fabric=${encodeURIComponent(f)}"><img src="${img(id, n)}" alt="${f}" loading="lazy"><div class="tile__label"><strong>${f}</strong><span>${PRODUCTS.filter((p) => p.fabric === f).length} styles</span></div></a>`).join("");
 
-    // occasion split
-    $("#split").innerHTML = `
-      <a class="tile reveal" href="shop.html?c=everyday"><img src="${img("twill-reina-set", 0)}" alt="Everyday wear" loading="lazy"><div class="tile__label"><strong>Everyday</strong><span>Shop the edit</span></div></a>
-      <a class="tile reveal" href="shop.html?c=evening"><img src="${img("pink-tourmaline-french-velvet-scallop-set", 2)}" alt="Evening wear" loading="lazy"><div class="tile__label"><strong>Evening</strong><span>Shop the edit</span></div></a>`;
-
     // best sellers carousel
     $("#bestTrack").innerHTML = PRODUCTS.filter((p) => p.tags.includes("bestseller")).map((p) => cardHTML(p)).join("");
 
-    // as seen on
+    // join the family
     const seen = [["@ayeshak", "kendall-set-in-white", 1], ["@zarabakes", "mallow-set", 3], ["@noor.styles", "espresso-mardana-kurta", 1], ["@hiba.r", "burgundy-kendall-set", 0], ["@sanaxo", "aubergine-marlow-set", 2], ["@mahamq", "cognac-sable-set", 3]];
     $("#seen").innerHTML = seen.map(([h, id, n]) => `<a href="product.html?id=${id}" class="reveal"><span class="seen__ring"><img src="${img(id, n)}" alt="${h} wearing MEA" loading="lazy"></span><span class="handle">${h}</span></a>`).join("");
-
-    // journal
-    const j = [
-      ["mallow-set", 1, "Atelier Notes", "How we choose a fabric: the karandi story", "From loom to last stitch, the slow process behind our most-loved weave."],
-      ["gold-topaz-french-velvet-scallop-set", 3, "Styling", "Five ways to wear velvet beyond the wedding season", "Velvet isn't only for formal nights. Here's how we style it for every day."],
-      ["cloud-dancer-harper-set", 0, "Behind the Scenes", "Winter '26: behind the lens", "A look back at the shoot, the women who wore it, and the light we chased."],
-    ];
-    $("#journalTrack").innerHTML = j.map(([id, n, k, t, d]) => `<a class="reveal" href="#" data-toast="The journal is added at launch."><div class="card__media" style="aspect-ratio:4/5"><img src="${img(id, n)}" alt="" loading="lazy"></div>
-      <div style="padding-top:18px"><span class="eyebrow">${k}</span><h3 style="font-family:var(--serif);font-size:24px;line-height:1.2;margin:10px 0 10px">${t}</h3><p style="color:var(--muted);margin:0 0 14px;font-size:14px">${d}</p><span class="link-underline">Read more</span></div></a>`).join("");
   }
 
   /* =========================================================
@@ -532,6 +671,7 @@
       bestseller: { t: "Best Sellers", d: "The sets you keep coming back for.", hero: ["mock-neck-set", 0] },
       everyday: { t: "Everyday Wear", d: "Easy, considered sets for the everyday.", hero: ["karandi-sable-set", 0] },
       evening: { t: "Evening Wear", d: "Velvet, organza and colour, made for after dark.", hero: ["feroza-french-velvet-scallop-set", 0] },
+      sale: { t: "Sale", d: "Selected pieces at special prices, while sizes last.", hero: ["oxblood-ruelle-set", 1] },
     };
     const fabrics = [...new Set(PRODUCTS.map((p) => p.fabric))].sort();
     const state = {
@@ -570,7 +710,7 @@
     $("#tabs").innerHTML = Object.entries(COLL).map(([k, v]) => `<a class="chip${k === state.c ? " is-active" : ""}" href="shop.html${k === "all" ? "" : "?c=" + k}">${v.t}</a>`).join("");
 
     const render = () => {
-      let list = PRODUCTS.filter((p) => state.c === "all" || p.tags.includes(state.c));
+      let list = PRODUCTS.filter((p) => state.c === "all" || (state.c === "sale" ? !!p.compare : p.tags.includes(state.c)));
       if (state.fabrics.length) list = list.filter((p) => state.fabrics.includes(p.fabric));
       if (state.inStock) list = list.filter((p) => p.available);
       if (state.min !== "") list = list.filter((p) => p.price >= +state.min);
@@ -630,7 +770,7 @@
     const p = byId(params.get("id")) || PRODUCTS[0];
     document.title = `${p.title} | MEA`;
     let qty = 1, active = 0;
-    const sel = {};
+    let sel = {};
     const details = p.details.filter((d) => !/^model/i.test(d));
     const model = p.details.find((d) => /^model/i.test(d));
     const rest = PRODUCTS.filter((x) => x.id !== p.id);
@@ -651,15 +791,12 @@
         <div class="pdp__price" id="pdpPrice"></div>
         <p class="pdp__tax">Tax included. Shipping calculated at checkout.</p>
         ${p.available ? `
-        ${p.options.map((o, gi) => `
-        <div class="opt" data-g="${gi}">
-          <div class="pdp__label"><span>${esc(o.name)}: <b class="opt__sel">Select</b></span>${o.guide ? `<button type="button" data-open="sizeModal" data-guide="${o.guide}">Size guide</button>` : ""}</div>
-          <div class="${o.type === "size" ? "sizes" : o.type === "length" ? "sizes lengths" : "opt-choices"}">${o.values.map(optVal).map((v) => `<button type="button" data-v="${esc(v.label)}">${esc(v.label)}${o.type === "length" && v.note ? `<small>${esc(v.note)}</small>` : ""}${v.add && o.type !== "size" && o.type !== "length" ? `<small>+ ${money(v.add)}</small>` : ""}</button>`).join("")}</div>
-        </div>`).join("")}
+        ${optionsHTML(p)}
         <div class="pdp__buy">
           <div class="qty"><button type="button" id="qMinus" aria-label="Decrease">−</button><span id="qVal">1</span><button type="button" id="qPlus" aria-label="Increase">+</button></div>
           <button type="button" class="btn btn--solid" id="addBtn">Add to bag</button>
-        </div>` : `
+        </div>
+        <button type="button" class="btn btn--block pdp__buynow" id="buyBtn">Buy it now</button>` : `
         <button type="button" class="btn btn--block" disabled style="margin-bottom:10px">Sold out</button>
         <button type="button" class="btn btn--solid btn--block" style="margin-bottom:10px" data-toast="We'll email you when it's back.">Notify me when available</button>`}
         <a class="btn btn--wa" id="waBtn" href="https://wa.me/${WHATSAPP}" target="_blank" rel="noopener">${ICON.wa} Order on WhatsApp</a>
@@ -708,39 +845,98 @@
       if ($("#addBtn")) $("#addBtn").textContent = `Add to bag · ${money(now * qty)}`;
     };
     if (p.available) {
-      const choose = (g, b) => {
-        const o = p.options[+g.dataset.g], v = o.values.map(optVal).find((x) => x.label === b.dataset.v);
-        sel[o.name] = v.label;
-        $$("button[data-v]", g).forEach((x) => x.classList.toggle("is-active", x === b));
-        $(".opt__sel", g).textContent = v.label + (v.note ? ` (${v.note})` : "") + (v.add ? ` (+ ${money(v.add)})` : "");
-        g.classList.remove("is-missing");
-        refresh();
-      };
-      $$(".opt").forEach((g) => {
-        g.addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (b) choose(g, b); });
-        // pre-select defaults such as the standard shirt / pants length
-        const def = p.options[+g.dataset.g].values.map(optVal).find((v) => v.def);
-        if (def) choose(g, $$("button[data-v]", g).find((b) => b.dataset.v === def.label));
-      });
+      const opts = bindOptions($("#pdp"), p, () => refresh());
+      sel = opts.sel;
       const setQ = (n) => { qty = Math.max(1, Math.min(10, n)); $("#qVal").textContent = qty; refresh(); };
       $("#qMinus").onclick = () => setQ(qty - 1);
       $("#qPlus").onclick = () => setQ(qty + 1);
-      $("#addBtn").onclick = () => {
-        const gi = p.options.findIndex((o) => !sel[o.name]);
-        if (gi > -1) {
-          const g = $(`.opt[data-g="${gi}"]`), box = g.lastElementChild;
-          g.classList.add("is-missing");
-          box.classList.remove("shake"); void box.offsetWidth; box.classList.add("shake");
-          toast(`Please select ${p.options[gi].name.toLowerCase()}`);
-          return;
-        }
-        // keep the selections in the product's own option order
-        addToCart(p.id, Object.fromEntries(p.options.map((o) => [o.name, sel[o.name]])), qty);
-      };
+      $("#addBtn").onclick = () => { const s = opts.validate(); if (s) addToCart(p.id, s, qty); };
+      $("#buyBtn").onclick = () => { const s = opts.validate(); if (s) addToCart(p.id, s, qty, { checkout: true }); };
     }
     refresh();
 
     $("#relatedTrack").innerHTML = related.map((x) => cardHTML(x)).join("");
+  }
+
+  /* =========================================================
+     CHECKOUT (one page; Bank Transfer only)
+     ========================================================= */
+  function initCheckout() {
+    const box = $("#checkoutGrid");
+    const SHIPPING = 250;
+    if (!cart.length) {
+      box.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><p>Your bag is empty.</p><a class="btn btn--solid" href="shop.html">Continue shopping</a></div>`;
+      return;
+    }
+    const subtotal = cart.reduce((a, i) => a + unitPrice(byId(i.id), i.sel) * i.qty, 0);
+    const ship = subtotal >= FREE_SHIP ? 0 : SHIPPING;
+    const total = subtotal + ship;
+    const count = cart.reduce((a, i) => a + i.qty, 0);
+    const summary = `
+      <div class="co-sum__items">${cart.map((i) => {
+        const p = byId(i.id);
+        return `<div class="co-item"><span class="co-item__img"><img src="${p.images[0]}" alt=""><b>${i.qty}</b></span>
+          <div><strong>${esc(p.title)}</strong><small>${esc(optText(i.sel))}</small></div><span>${money(unitPrice(p, i.sel) * i.qty)}</span></div>`;
+      }).join("")}</div>
+      <div class="co-sum__row"><span>Subtotal · ${count} item${count === 1 ? "" : "s"}</span><span>${money(subtotal)}</span></div>
+      <div class="co-sum__row"><span>Shipping</span><span>${ship ? money(ship) : "Free"}</span></div>
+      <div class="co-sum__row co-sum__total"><span>Total</span><span><small>PKR</small> ${money(total)}</span></div>`;
+
+    box.innerHTML = `
+      <details class="co-sum co-sum--mobile"><summary><span>Show order summary</span><b>${money(total)}</b></summary>${summary}</details>
+      <form class="co-form" id="coForm" novalidate>
+        <fieldset><legend>Contact</legend>
+          <label class="field"><span>Email</span><input type="email" name="email" autocomplete="email" required></label>
+          <label class="field"><span>Mobile number</span><input type="tel" name="phone" autocomplete="tel" placeholder="03XX XXXXXXX" required pattern="[0-9+ ]{10,15}"></label>
+          <label class="check"><input type="checkbox" name="news" checked> Email me with news and offers</label>
+        </fieldset>
+        <fieldset><legend>Delivery</legend>
+          <label class="field"><span>Country</span><select name="country"><option>Pakistan</option><option>United Arab Emirates</option><option>United Kingdom</option><option>United States</option><option>Other</option></select></label>
+          <div class="field-row">
+            <label class="field"><span>First name</span><input name="first" autocomplete="given-name" required></label>
+            <label class="field"><span>Last name</span><input name="last" autocomplete="family-name" required></label>
+          </div>
+          <label class="field"><span>Address</span><input name="address" autocomplete="street-address" required></label>
+          <label class="field"><span>Apartment, suite, etc. (optional)</span><input name="address2"></label>
+          <div class="field-row">
+            <label class="field"><span>City</span><input name="city" autocomplete="address-level2" required></label>
+            <label class="field"><span>Postal code (optional)</span><input name="postcode" autocomplete="postal-code" inputmode="numeric"></label>
+          </div>
+        </fieldset>
+        <fieldset><legend>Shipping method</legend>
+          <label class="radio is-active"><input type="radio" name="ship" checked><span>Standard delivery<small>3–5 working days across Pakistan</small></span><b>${ship ? money(ship) : "Free"}</b></label>
+        </fieldset>
+        <fieldset><legend>Payment</legend>
+          <label class="radio is-active"><input type="radio" name="pay" checked><span>Bank Transfer<small>Transfer the total to our bank account after placing your order. Use your order number as the reference; your order ships once the payment is confirmed.</small></span></label>
+        </fieldset>
+        <button type="submit" class="btn btn--solid btn--block co-submit">Place order · ${money(total)}</button>
+        <p class="note" style="text-align:center;margin-top:12px">Demo checkout: no order is sent and no payment is taken.</p>
+      </form>
+      <aside class="co-sum co-sum--desk" aria-label="Order summary">${summary}</aside>`;
+
+    $("#coForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const form = e.target;
+      const bad = $$("input[required]", form).find((i) => !i.checkValidity());
+      $$(".field", form).forEach((f) => f.classList.remove("is-bad"));
+      if (bad) {
+        bad.closest(".field").classList.add("is-bad");
+        bad.focus();
+        toast("Please complete the highlighted field");
+        return;
+      }
+      const order = "MEA-" + String(Date.now()).slice(-5);
+      const name = form.first.value.trim();
+      cart = []; saveCart();
+      box.innerHTML = `<div class="co-done">
+        <span class="eyebrow">Order ${order}</span>
+        <h2 class="display">Thank you, <span class="italic">${esc(name)}</span></h2>
+        <p>Your order is reserved. Please transfer <b>${money(total)}</b> to the account below and use <b>${order}</b> as the reference. We'll confirm on WhatsApp and ship within 3–5 working days.</p>
+        <div class="co-bank"><div><small>Bank</small>Bank name</div><div><small>Account title</small>MEA</div><div><small>Account number</small>0000 0000 0000</div><div><small>IBAN</small>PK00 XXXX 0000 0000 0000 0000</div></div>
+        <div class="co-done__cta"><a class="btn btn--solid" href="shop.html">Continue shopping</a><a class="btn" href="https://wa.me/${WHATSAPP}?text=${encodeURIComponent("Hi MEA, I placed order " + order + " and will send the payment receipt.")}" target="_blank" rel="noopener">Send receipt on WhatsApp</a></div>
+      </div>`;
+      scrollTo({ top: 0, behavior: "smooth" });
+    });
   }
 
   /* ---------- boot ---------- */
@@ -751,6 +947,7 @@
   if (page === "home") initHome();
   if (page === "shop") initShop();
   if (page === "product") initProduct();
+  if (page === "checkout") initCheckout();
   bindCarousels();
   initSmooth();
   initParallax();
