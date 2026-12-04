@@ -900,3 +900,21 @@ table.sizes-table { width: 100%; border-collapse: collapse; font-size: 13px; mar
 .quick__gallery img { flex-basis: 46%; min-width: 0; width: 46%; }
 .drawer--quick .drawer__body { padding-top: 0; }
 @media (max-width: 760px) { .quick__gallery img { flex-basis: 44%; width: 44%; } .quick__info { padding: 16px 18px 0; } .quick__title { font-size: 24px; } }
+
+/* ---------- Full width (client: borders were about photos, not the page) ---------- */
+:root { --max: 1920px; }
+.hs { padding: 0; max-width: none; }
+.hs__viewport { height: clamp(520px, 86vh, 920px); }
+.hs__media { gap: 0; }
+.split-section, .story-section { padding-left: 0 !important; padding-right: 0 !important; }
+.split-section > .container, .story-section > .container { max-width: none; padding: 0; }
+.split-banner, .story-block { gap: 0; }
+.split-banner__copy, .story-block__copy { border: 0; }
+.split-banner__media, .story-block__media { max-height: 860px; }
+@media (max-width: 760px) {
+	.hs { padding: 0; }
+	.hs__viewport { height: 78svh; }
+	.split-banner, .story-block { gap: 0; }
+}
+.split-banner__media, .story-block__media { aspect-ratio: auto; width: 100%; height: clamp(520px, 82vh, 880px); max-height: none; }
+@media (max-width: 760px) { .split-banner__media, .story-block__media { height: 118vw; } }
